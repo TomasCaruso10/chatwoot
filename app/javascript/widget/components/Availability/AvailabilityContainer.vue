@@ -51,6 +51,13 @@ const replyTime = computed(
   () => inboxConfig.value.replyTime || 'in_a_few_minutes'
 );
 
+// AvailabilityText falls back to the reply time whenever it has no return time to announce, and
+// that promise ("usually replies in a few minutes") is one nobody measures. The line is worth
+// keeping only when it says WHEN we are back, so it is hidden in the two cases that yield it.
+const showsReplyTime = computed(
+  () => isInWorkingHours.value || (!workingHoursEnabled.value && isOnline.value)
+);
+
 // If online or in working hours
 const isAvailable = computed(
   () => isOnline.value || (workingHoursEnabled.value && isInWorkingHours.value)
@@ -71,6 +78,7 @@ const headerText = computed(() =>
       </div>
 
       <AvailabilityText
+        v-if="!showsReplyTime"
         :time="currentTime"
         :utc-offset="utcOffset"
         :working-hours="workingHours"
