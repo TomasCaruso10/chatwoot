@@ -100,6 +100,7 @@ export default {
       selectedInboxName: '',
       channelWebsiteUrl: '',
       webhookUrl: '',
+      channelWidgetTitle: '',
       channelWelcomeTitle: '',
       channelWelcomeTagline: '',
       selectedFeatureFlags: [],
@@ -543,6 +544,7 @@ export default {
         this.inbox.allow_messages_after_resolved;
       this.continuityViaEmail = this.inbox.continuity_via_email;
       this.channelWebsiteUrl = this.inbox.website_url;
+      this.channelWidgetTitle = this.inbox.widget_title || '';
       this.channelWelcomeTitle = this.inbox.welcome_title;
       this.channelWelcomeTagline = this.inbox.welcome_tagline || '';
       this.selectedFeatureFlags = this.inbox.selected_feature_flags || [];
@@ -683,6 +685,7 @@ export default {
             widget_color: this.inbox.widget_color,
             website_url: this.channelWebsiteUrl,
             webhook_url: this.webhookUrl,
+            widget_title: this.channelWidgetTitle || '',
             welcome_title: this.channelWelcomeTitle || '',
             welcome_tagline: this.channelWelcomeTagline || '',
             selectedFeatureFlags: this.selectedFeatureFlags,
@@ -1028,6 +1031,16 @@ export default {
               class="mt-6"
             >
               <SettingsFieldSection
+                :label="$t('INBOX_MGMT.WIDGET_TITLE.LABEL')"
+              >
+                <woot-input
+                  v-model="channelWidgetTitle"
+                  class="[&>input]:!mb-0"
+                  :placeholder="$t('INBOX_MGMT.WIDGET_TITLE.PLACEHOLDER')"
+                />
+              </SettingsFieldSection>
+
+              <SettingsFieldSection
                 :label="
                   $t(
                     'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TITLE.LABEL'
@@ -1342,7 +1355,7 @@ export default {
               <Widget
                 :welcome-heading="channelWelcomeTitle"
                 :welcome-tagline="channelWelcomeTagline"
-                :website-name="selectedInboxName"
+                :website-name="channelWidgetTitle || selectedInboxName"
                 :logo="avatarUrl"
                 is-online
                 :reply-time="replyTime"

@@ -48,6 +48,21 @@ RSpec.describe '/api/v1/widget/config', type: :request do
         expect(response_data['contact']['pubsub_token']).to eq(contact_inbox.pubsub_token)
       end
 
+      it 'uses the public widget title without renaming the inbox' do
+        original_name = web_widget.inbox.name
+        web_widget.update!(widget_title: 'Interagrovial')
+        post '/api/v1/widget/config', params: params, headers: { 'X-Auth-Token' => token }, as: :json
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body.dig('website_channel_config', 'website_name')).to eq('Interagrovial')
+        expect(web_widget.inbox.reload.name).to eq(original_name)
+      end
+
+      it 'uses the inbox name when the public title is empty' do
+        web_widget.update!(widget_title: '')
+        post '/api/v1/widget/config', params: params, headers: { 'X-Auth-Token' => token }, as: :json
+        expect(response.parsed_body.dig('website_channel_config', 'website_name')).to eq(web_widget.inbox.name)
+      end
+
       it 'returns 401 if account is suspended' do
         account.update!(status: :suspended)
 
