@@ -3,6 +3,9 @@ import { IFrameHelper } from './IFrameHelper';
 
 export const loadCSS = () => {
   const css = document.createElement('style');
+  if (window.chatwootSettings?.cspNonce) {
+    css.nonce = window.chatwootSettings.cspNonce;
+  }
   css.innerHTML = `${SDK_CSS}`;
   css.id = 'cw-widget-styles';
   css.dataset.turboPermanent = true;
