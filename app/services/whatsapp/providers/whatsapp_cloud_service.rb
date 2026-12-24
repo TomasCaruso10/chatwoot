@@ -18,7 +18,7 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
       messaging_product: 'whatsapp',
       recipient_type: 'individual', # Only individual messages supported (not group messages)
       # BSUID -> `recipient`; phone number -> `to` (see recipient_params in the base provider).
-      **recipient_params(phone_number),
+      **recipient_params(phone_number), **messaging_account_params,
       type: 'template',
       template: template_body
     }
@@ -33,29 +33,7 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
   end
 
   def sync_templates
-    # ensuring that channels with wrong provider config wouldn't keep trying to sync templates
-    whatsapp_channel.mark_message_templates_updated
-    templates = fetch_whatsapp_templates("#{business_account_path}/message_templates?access_token=#{whatsapp_channel.provider_config['api_key']}")
-    whatsapp_channel.update(message_templates: templates, message_templates_last_updated: Time.now.utc) if templates.present?
-  end
-
-  def fetch_whatsapp_templates(url)
-    response = HTTParty.get(url)
-    unless response.success?
-      Rails.logger.warn "[WHATSAPP] Template sync failed for account #{whatsapp_channel.account_id} " \
-                        "inbox #{whatsapp_channel.inbox&.id}: #{response.code} #{error_message(response)}"
-      return []
-    end
-
-    next_url = next_url(response)
-
-    return response['data'] + fetch_whatsapp_templates(next_url) if next_url.present?
-
-    response['data']
-  end
-
-  def next_url(response)
-    response['paging'] ? response['paging']['next'] : ''
+    Whatsapp::CloudTemplateSyncService.new(whatsapp_channel).perform
   end
 
   def validate_provider_config?
@@ -129,7 +107,7 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
       body: {
         messaging_product: 'whatsapp',
         context: whatsapp_reply_context(message),
-        **recipient_params(phone_number),
+        **recipient_params(phone_number), **messaging_account_params,
         text: { body: message.outgoing_content },
         type: 'text'
       }.to_json
@@ -149,7 +127,7 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
       body: {
         :messaging_product => 'whatsapp',
         :context => whatsapp_reply_context(message),
-        **recipient_params(phone_number),
+        **recipient_params(phone_number), **messaging_account_params,
         'type' => type,
         type.to_s => type_content
       }.to_json
@@ -183,7 +161,8 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
   end
 
   def build_attachment_content(type, attachment, message)
-    type_content = { 'link' => attachment.download_url }
+    # Referencing uploaded media by id avoids Meta's fwdproxy download, which is rate limited per ASN (error 131053).
+    type_content = Whatsapp::MediaUploadService.new(whatsapp_channel, attachment).perform || { 'link' => attachment.download_url }
     type_content['caption'] = message.outgoing_content unless %w[audio sticker].include?(type)
     type_content['filename'] = attachment.file.filename if type == 'document'
     type_content['voice'] = true if voice_message?(type, attachment)
@@ -244,7 +223,7 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
       headers: api_headers,
       body: {
         messaging_product: 'whatsapp',
-        **recipient_params(phone_number),
+        **recipient_params(phone_number), **messaging_account_params,
         interactive: payload,
         type: 'interactive'
       }.to_json
