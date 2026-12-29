@@ -95,6 +95,21 @@ module Chatwoot
     @config ||= Rails.configuration.x
   end
 
+  CABLE_RETRY_DELAYS = [0.25, 0.5, 1, 2, 3, 5, 5, 10, 10, 30, 30, 60].freeze
+
+  def self.cable_retry_delays
+    remaining = Integer(ENV.fetch('REDIS_CABLE_RETRY_FOR_SECONDS', ''), 10, exception: false)
+    return CABLE_RETRY_DELAYS unless remaining&.positive?
+
+    delays = []
+    while remaining.positive?
+      delay = CABLE_RETRY_DELAYS.fetch(delays.size, CABLE_RETRY_DELAYS.last)
+      delays << [delay, remaining].min
+      remaining -= delays.last
+    end
+    delays
+  end
+
   def self.redis_ssl_verify_mode
     # Introduced this method to fix the issue in heroku where redis connections fail for redis 6
     # ref: https://github.com/chatwoot/chatwoot/issues/2420
